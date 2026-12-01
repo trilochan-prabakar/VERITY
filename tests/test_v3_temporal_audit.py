@@ -146,3 +146,15 @@ def test_audit_cli_rejects_input_output_collision(tmp_path):
     source = tmp_path / "case.json"
     source.write_text(json.dumps(case([event("a", 1000)])), encoding="utf-8")
     assert main(["audit", str(source), "-o", str(source)]) == 2
+
+
+def test_bundled_v3_example_is_a_consistent_case():
+    from pathlib import Path
+
+    example_path = Path(__file__).parents[1] / "examples" / "v3_case.json"
+    payload = json.loads(example_path.read_text(encoding="utf-8"))
+    report = audit_timeline(payload)
+    assert report["summary"]["event_count"] == 3
+    assert report["summary"]["constraint_count"] == 3
+    assert report["summary"]["consistency_status"] == "consistent"
+    assert report["summary"]["timestamp_conflict_count"] == 0
