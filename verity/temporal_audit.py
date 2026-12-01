@@ -21,7 +21,7 @@ def _non_empty_string(value: Any, label: str) -> str:
     return value.strip()
 
 
-def _validate_event(event: Any, number: int) -> tuple[dict[str, str], str | None, int | None]:
+def _validate_event(event: Any, number: int) -> tuple[dict[str, str], str | None, str | None, int | None]:
     if not isinstance(event, dict):
         raise ValueError(f"event {number} must be a JSON object")
     row = {}
@@ -35,6 +35,10 @@ def _validate_event(event: Any, number: int) -> tuple[dict[str, str], str | None
     if raw_source_id is not None and not isinstance(raw_source_id, str):
         raise ValueError(f"event '{event_id}' source_id must be a string")
     source_id = (raw_source_id or "").strip() or None
+    raw_clock_domain = event.get("clock_domain")
+    if raw_clock_domain is not None and not isinstance(raw_clock_domain, str):
+        raise ValueError(f"event '{event_id}' clock_domain must be a string")
+    clock_domain = (raw_clock_domain or "").strip() or None
     raw_sequence = row.get("sequence", "").strip()
     sequence = None
     if raw_sequence:
@@ -46,7 +50,7 @@ def _validate_event(event: Any, number: int) -> tuple[dict[str, str], str | None
             raise ValueError(f"event '{event_id}' sequence must be a non-negative integer") from None
         if sequence < 0 or isinstance(event.get("sequence"), bool):
             raise ValueError(f"event '{event_id}' sequence must be a non-negative integer")
-    return row, source_id, sequence
+    return row, source_id, clock_domain, sequence
 
 
 def _validate_constraints(items: Any, event_ids: set[str]) -> list[dict[str, str]]:
@@ -173,7 +177,7 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
     source_sequences = []
     seen_event_ids = set()
     for number, raw_event in enumerate(raw_events, 1):
-        row, source_id, sequence = _validate_event(raw_event, number)
+        row, source_id, clock_domain, sequence = _validate_event(raw_event, number)
         event_id = row["event_id"]
         if event_id in seen_event_ids:
             raise ValueError(f"duplicate event_id: {event_id}")
@@ -185,6 +189,7 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
             "format": row.get("format"),
             "raw_value": row.get("raw_value"),
             "source_id": source_id,
+            "clock_domain": clock_domain,
             "sequence": sequence,
             "source_record": dict(raw_event),
             "timestamp_status": result.status,
@@ -218,9 +223,14 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
         before, after = constraint["before"], constraint["after"]
         adjacency[before].append(after)
         first, second = intervals[before], intervals[after]
+        first_domain = next(event["clock_domain"] for event in events if event["event_id"] == before)
+        second_domain = next(event["clock_domain"] for event in events if event["event_id"] == after)
         if first is None or second is None:
             assessment = "timestamp_unresolved"
             explanation = "At least one timestamp could not be normalized; the declared order cannot be assessed from timestamps."
+        elif not first_domain or not second_domain or first_domain != second_domain:
+            assessment = "clock_domain_unaligned"
+            explanation = "The events do not declare the same clock_domain; normalized wall-clock values are not compared across unaligned clocks."
         elif first.end_ns <= second.start_ns:
             assessment = "timestamp_supported"
             explanation = "The first event's interval ends at or before the second event's interval starts."
@@ -240,9 +250,10 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
     unresolved = [event["event_id"] for event in events if event["timestamp_status"] != "valid"]
     overlapping_count = sum(x["timestamp_assessment"] == "intervals_overlap" for x in assessments)
     unresolved_constraint_count = sum(x["timestamp_assessment"] == "timestamp_unresolved" for x in assessments)
+    unaligned_constraint_count = sum(x["timestamp_assessment"] == "clock_domain_unaligned" for x in assessments)
     if conflicts or cycle is not None:
         consistency_status = "inconsistent"
-    elif overlapping_count or unresolved_constraint_count or unresolved or not constraints:
+    elif overlapping_count or unresolved_constraint_count or unaligned_constraint_count or unresolved or not constraints:
         consistency_status = "indeterminate"
     else:
         consistency_status = "consistent"
@@ -258,6 +269,7 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
             "timestamp_supported_constraint_count": sum(x["timestamp_assessment"] == "timestamp_supported" for x in assessments),
             "overlapping_constraint_count": overlapping_count,
             "timestamp_unresolved_constraint_count": unresolved_constraint_count,
+            "clock_domain_unaligned_constraint_count": unaligned_constraint_count,
             "timestamp_conflict_count": len(conflicts),
             "constraint_cycle_detected": cycle is not None,
             "consistency_status": consistency_status,
