@@ -143,23 +143,27 @@ def _find_cycle(nodes: list[str], adjacency: dict[str, list[str]]) -> list[str] 
 def _topological_layers(nodes: list[str], constraints: list[dict[str, str]]) -> list[list[str]] | None:
     adjacency: dict[str, set[str]] = {node: set() for node in nodes}
     indegree = {node: 0 for node in nodes}
+    node_order = {node: index for index, node in enumerate(nodes)}
     for constraint in constraints:
         before, after = constraint["before"], constraint["after"]
         if after not in adjacency[before]:
             adjacency[before].add(after)
             indegree[after] += 1
-    remaining = set(nodes)
+    ready = [node for node in nodes if indegree[node] == 0]
     layers = []
-    while remaining:
-        layer = [node for node in nodes if node in remaining and indegree[node] == 0]
-        if not layer:
-            return None
+    processed = 0
+    while ready:
+        layer = ready
         layers.append(layer)
+        next_ready = []
         for node in layer:
-            remaining.remove(node)
+            processed += 1
             for neighbour in adjacency[node]:
                 indegree[neighbour] -= 1
-    return layers
+                if indegree[neighbour] == 0:
+                    next_ready.append(neighbour)
+        ready = sorted(next_ready, key=node_order.__getitem__)
+    return layers if processed == len(nodes) else None
 
 
 def audit_timeline(payload: Any) -> dict[str, Any]:
