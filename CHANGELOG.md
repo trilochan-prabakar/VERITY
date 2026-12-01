@@ -7,7 +7,9 @@ All notable changes to VERITY are documented here.
 ### Added
 - Evidence-backed temporal consistency auditing for structured JSON cases.
 - Per-source sequence constraints derived only from explicitly supplied, unique sequence numbers.
-- Timestamp assessments for declared ordering constraints: supported, contradicted, overlapping, or unresolved.
+- Timestamp assessments for declared ordering constraints: supported, contradicted, overlapping, unresolved, or unaligned across clock domains.
+- Explicit clock-domain matching before comparing normalized timestamps, avoiding assumptions that separately normalized clocks are synchronized.
+- Preservation of original event records and raw timestamp values in audit reports.
 - Directed constraint graph cycle detection with a concrete cycle witness.
 - Deterministic topological layers for acyclic constraint graphs.
 - JSON audit reports with evidence references, explanations, summary counts, and conservative interpretation.
