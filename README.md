@@ -94,8 +94,8 @@ interval = normalize_timestamp(
 report = audit_timeline({
     "schema_version": "3.0",
     "events": [
-        {"event_id": "a", "format": "unix_ms", "raw_value": "1704067200000"},
-        {"event_id": "b", "format": "unix_ms", "raw_value": "1704067201000"}
+        {"event_id": "a", "format": "unix_ms", "raw_value": "1704067200000", "clock_domain": "host-clock"},
+        {"event_id": "b", "format": "unix_ms", "raw_value": "1704067201000", "clock_domain": "host-clock"}
     ],
     "constraints": [
         {"constraint_id": "a-before-b", "before": "a", "after": "b",
