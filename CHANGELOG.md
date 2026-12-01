@@ -11,7 +11,8 @@ All notable changes to VERITY are documented here.
 - Explicit Unix epoch seconds, milliseconds, microseconds, and nanoseconds decoders.
 - Offset-aware RFC 3339/ISO 8601 decoding with up to nine fractional digits.
 - JSON and JSONL input/output with a versioned JSON envelope.
-- Batch normalization pipeline and structured interval filtering/comparison helpers.
+- Batch normalization pipeline, explicit source-column mappings, and event/time-range comparison filters.
+- Structured JSON metadata preservation in normalized JSON output.
 - Staged output writes and input/output path collision protection.
 - Expanded tests for V2 models, formats, and interchange.
 
