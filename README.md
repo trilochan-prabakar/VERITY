@@ -67,7 +67,7 @@ Format names are explicit. VERITY never guesses a unit from numeric magnitude or
 
 ## Input formats
 
-Every record must include `event_id`, `format`, and `raw_value`. Event IDs must be non-empty and unique within a batch. Additional input fields are preserved as source metadata in the normalized output.
+Every record must include `event_id`, `format`, and `raw_value`. Event IDs must be non-empty and unique within a batch. Additional input fields are preserved as source metadata in the normalized output. JSON metadata values retain their JSON types (including nested objects and arrays); canonical timestamp fields are converted to text for consistent decoding.
 
 ### CSV
 
@@ -170,6 +170,7 @@ The V1 public imports remain available. Additional V2 exports include `Timestamp
 - Unknown precision remains unknown; no accuracy estimate is invented.
 - FILETIME field sentinels require source context.
 - Pairwise comparison output grows quadratically.
+- The current batch CLI materializes input records and pairwise results in memory; partition very large evidence sets before processing.
 - The signed 64-bit nanosecond target domain is narrower than the full representable range of some source formats; such source values remain unresolved rather than being clamped.
 - This is a timestamp normalization library, not a complete forensic suite or a determination of evidentiary admissibility.
 
