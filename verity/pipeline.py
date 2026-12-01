@@ -111,12 +111,12 @@ def _atomic_pair_write(input_path: Path, normalized_path: Path, comparisons_path
 
 def run_file(input_path: str | Path, normalized_path: str | Path,
              comparisons_path: str | Path, *, input_format: str | None = None,
-             output_format: str | None = None) -> tuple[int, int]:
+             output_format: str | None = None, column_map: dict[str, str] | None = None, event_ids: set[str] | None = None, start_ns: int | None = None, end_ns: int | None = None) -> tuple[int, int]:
     source = Path(input_path)
     output_kind = (output_format or Path(normalized_path).suffix.lstrip(".") or "csv").lower()
-    rows = read_records(source, input_format)
+    rows = read_records(source, input_format, column_map)
     normalized, comparable = normalize_records(rows)
-    pairs = build_comparisons(comparable)
+    pairs = build_comparisons(comparable, event_ids=event_ids, start_ns=start_ns, end_ns=end_ns)
     _atomic_pair_write(source, Path(normalized_path), Path(comparisons_path),
                        normalized, pairs, output_kind)
     return len(normalized), len(pairs)
