@@ -15,10 +15,14 @@ def test_filetime_converts_epoch_and_retains_source_resolution():
     assert result.actual_resolution_ns is None
 
 
-def test_filetime_rejects_special_zero_sentinel():
-    with pytest.raises(ValueError, match="not set"):
-        decode_timestamp({"event_id": "f", "format": "filetime", "raw_value": "0"})
+def test_filetime_zero_is_a_valid_encoding_value_without_field_sentinel_metadata():
+    result = decode_timestamp({"event_id": "f", "format": "filetime", "raw_value": "0"})
+    assert result.point_ns == -116_444_736_000_000_000 * 100
 
+
+def test_filetime_zero_can_be_marked_as_field_specific_unset_sentinel():
+    with pytest.raises(ValueError, match="unset sentinel"):
+        decode_timestamp({"event_id": "f", "format": "filetime", "raw_value": "0", "zero_is_unset": "true"})
 
 def test_filetime_accepts_lowest_set_value_and_unsigned_upper_boundary():
     lowest = decode_timestamp({"event_id": "f", "format": "filetime", "raw_value": "1"})

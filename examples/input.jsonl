@@ -1,0 +1,2 @@
+{"event_id":"unix-s-1","format":"unix_s","raw_value":1704067200,"description":"Explicit seconds"}
+{"event_id":"unix-ms-1","format":"unix_ms","raw_value":1704067200000,"description":"Explicit milliseconds"}
