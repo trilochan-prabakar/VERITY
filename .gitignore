@@ -21,3 +21,10 @@ comparisons.csv
 *.key
 secrets/
 credentials/
+
+# Test and type-check artifacts
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
