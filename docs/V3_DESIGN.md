@@ -66,7 +66,7 @@ When both source_id and sequence are supplied, sequence values must be non-negat
 
 The JSON report contains:
 
-- normalized event intervals and per-event validation explanations;
+- original source records and raw timestamp values, alongside normalized intervals and per-event validation explanations;
 - all declared and sequence-derived constraints with their evidence references;
 - timestamp assessment and explanation for every constraint;
 - a list of timestamp-conflicting constraint IDs;
@@ -74,7 +74,7 @@ The JSON report contains:
 - topological layers when the graph is acyclic;
 - summary counts and a conservative interpretation statement.
 
-A report with no detected conflict is not proof that the evidence is complete, the source clocks are accurate, the constraints are complete, or the evidence is authentic.
+A report with no detected conflict is not proof that the evidence is complete, the source clocks are accurate, the constraints are complete, or the evidence is authentic. When no constraints exist, or when a relevant interval overlaps or is unresolved, the overall consistency status is indeterminate rather than a clean bill of health.
 
 ## 6. CLI
 
