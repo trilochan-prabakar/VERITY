@@ -60,7 +60,7 @@ V3 consumes a structured JSON case containing timestamped events and evidence-re
 verity audit examples/v3_case.json -o audit-report.json
 ~~~
 
-An event contains the V2 timestamp fields and may include source_id and sequence. Unique, non-negative sequence values from the same declared source create constraints between adjacent sequence values. Analyst-supplied constraints require a unique constraint_id, before and after event IDs, a basis, and an evidence_ref.
+An event contains the V2 timestamp fields and may include source_id, clock_domain, and sequence. Unique, non-negative sequence values from the same declared source create constraints between adjacent sequence values. Timestamp intervals are compared only when both events declare the same clock_domain; UTC normalization alone does not establish that separate clocks are synchronized. Analyst-supplied constraints require a unique constraint_id, before and after event IDs, a basis, and an evidence_ref.
 
 For each constraint, V3 reports one of four timestamp assessments:
 
@@ -68,6 +68,7 @@ For each constraint, V3 reports one of four timestamp assessments:
 - timestamp_contradicted: the second interval ends at or before the first interval starts.
 - intervals_overlap: timestamps neither prove nor disprove the declared order.
 - timestamp_unresolved: at least one event timestamp could not be normalized.
+- clock_domain_unaligned: the events do not declare the same clock domain, so their timestamps are not compared.
 
 V3 also detects cycles in the supplied constraint graph and emits topological layers when the graph is acyclic. Reports retain each original source record and raw timestamp value. Overlap is not a conflict; where evidence is incomplete or ambiguous, the overall result is indeterminate. A contradiction or cycle is an inconsistency indicator, not proof of tampering.
 
