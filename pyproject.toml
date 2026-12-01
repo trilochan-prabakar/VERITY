@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verity-timestamps"
-version = "2.0.0"
-description = "Forensically conservative timestamp normalization and temporal comparison"
+version = "3.0.0"
+description = "Forensically conservative timestamp normalization and temporal consistency auditing"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["dfdatetime>=20221126"]
-license = {text = "MIT"}
+license = "MIT"
 authors = [{name = "VERITY contributors"}]
 
 [project.optional-dependencies]

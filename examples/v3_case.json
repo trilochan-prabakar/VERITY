@@ -1,0 +1,41 @@
+{
+  "schema_version": "3.0",
+  "events": [
+    {
+      "event_id": "session-start",
+      "format": "unix_ms",
+      "raw_value": "1704067200000",
+      "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
+      "sequence": 41,
+      "artifact": "auth.log"
+    },
+    {
+      "event_id": "privilege-change",
+      "format": "rfc3339",
+      "raw_value": "2024-01-01T00:00:04.250Z",
+      "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
+      "sequence": 42,
+      "artifact": "audit.log"
+    },
+    {
+      "event_id": "file-write",
+      "format": "unix_ms",
+      "raw_value": "1704067205000",
+      "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
+      "sequence": 43,
+      "artifact": "filesystem-metadata"
+    }
+  ],
+  "constraints": [
+    {
+      "constraint_id": "case-observation-1",
+      "before": "session-start",
+      "after": "privilege-change",
+      "basis": "causal",
+      "evidence_ref": "auth.log:120; audit.log:18"
+    }
+  ]
+}
