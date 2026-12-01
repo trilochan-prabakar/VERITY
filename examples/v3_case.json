@@ -21,8 +21,8 @@
     },
     {
       "event_id": "file-write",
-      "format": "filetime",
-      "raw_value": "133485408050000000",
+      "format": "unix_ms",
+      "raw_value": "1704067205000",
       "source_id": "host-a",
       "clock_domain": "host-a-system-clock",
       "sequence": 43,
