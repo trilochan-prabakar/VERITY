@@ -1,11 +1,11 @@
 """Batch normalization, comparison and safe file orchestration."""
-import csv
 import os
 import tempfile
 from itertools import combinations
 from pathlib import Path
 from typing import Iterable
 
+from verity.models import TimestampInterval
 from verity.normalization import compare_with_explanation, format_utc_ns
 from verity.serialization import read_records, write_records
 from verity.validation import validate_row
@@ -20,7 +20,7 @@ COMPARISON_FIELDS = (
 )
 
 
-def normalize_records(rows: Iterable[dict[str, str]]) -> tuple[list[dict[str, str]], list[tuple[str, object]]]:
+def normalize_records(rows: Iterable[dict[str, str]]) -> tuple[list[dict[str, str]], list[tuple[str, TimestampInterval]]]:
     output, comparable, seen = [], set(), set()
     for number, row in enumerate(rows, 1):
         event_id = row.get("event_id", "")
@@ -57,8 +57,10 @@ def normalize_records(rows: Iterable[dict[str, str]]) -> tuple[list[dict[str, st
     return output, comparable
 
 
-def build_comparisons(comparable: list[tuple[str, object]], *, event_ids: set[str] | None = None,
+def build_comparisons(comparable: list[tuple[str, TimestampInterval]], *, event_ids: set[str] | None = None,
                       start_ns: int | None = None, end_ns: int | None = None) -> list[dict[str, str]]:
+    if start_ns is not None and end_ns is not None and start_ns > end_ns:
+        raise ValueError("start_ns must not exceed end_ns")
     selected = [(event_id, interval) for event_id, interval in comparable
                 if (event_ids is None or event_id in event_ids)
                 and (start_ns is None or interval.end_ns >= start_ns)
