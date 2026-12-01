@@ -69,7 +69,7 @@ For each constraint, V3 reports one of four timestamp assessments:
 - intervals_overlap: timestamps neither prove nor disprove the declared order.
 - timestamp_unresolved: at least one event timestamp could not be normalized.
 
-V3 also detects cycles in the supplied constraint graph and emits topological layers when the graph is acyclic. Overlap is not a conflict. A contradiction or cycle is an inconsistency indicator, not proof of tampering.
+V3 also detects cycles in the supplied constraint graph and emits topological layers when the graph is acyclic. Reports retain each original source record and raw timestamp value. Overlap is not a conflict; where evidence is incomplete or ambiguous, the overall result is indeterminate. A contradiction or cycle is an inconsistency indicator, not proof of tampering.
 
 See [docs/V3_DESIGN.md](docs/V3_DESIGN.md) and [examples/v3_case.json](examples/v3_case.json) for the V3 schema and semantics.
 
