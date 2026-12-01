@@ -33,6 +33,8 @@ jobs:
         run: |
           python -m verity.cli --version
           python -m verity.cli --help
+          python -m verity.cli audit examples/v3_case.json -o /tmp/verity-v3-audit.json
+          python -c "import json; report=json.load(open('/tmp/verity-v3-audit.json')); assert report['summary']['consistency_status'] == 'consistent'"
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
         with:
