@@ -2,7 +2,7 @@
 
 All notable changes to VERITY are documented here.
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-01
 
 ### Added
 - Strict integer validation for timestamp points, resolutions, and interval endpoints.
@@ -18,7 +18,7 @@ All notable changes to VERITY are documented here.
 ### Changed
 - FILETIME zero is valid at the encoding level; field-specific unset semantics require explicit `zero_is_unset` metadata.
 - CLI supports CSV, JSON, and JSONL input and output.
-- Package version is 2.0.0 on the V2 development branch.
+- Package version is 2.0.0.
 
 ### Preserved
 - V1 public imports and the original CSV helper remain available.
