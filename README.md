@@ -111,7 +111,15 @@ verity examples/input.jsonl -o normalized.jsonl -c comparisons.jsonl
 
 # Explicit format overrides
 verity evidence.data -o normalized.json --input-format jsonl --output-format json
+# Map non-standard source column names to VERITY's canonical fields
+verity custom.csv --column-map event_id=RecordID --column-map format=ClockType --column-map raw_value=Timestamp
+
+# Restrict pairwise comparisons to selected records or an inclusive time range
+verity examples/input.json -o normalized.json -c comparisons.json --event-id event-1 --event-id event-2
+verity examples/input.json -o normalized.json -c comparisons.json --from-ns 1704067200000000000 --to-ns 1704153600000000000
 ```
+
+Column mappings use `CANONICAL_FIELD=SOURCE_COLUMN` and are explicit; VERITY does not guess. Accepted canonical fields are `event_id`, `format`, `raw_value`, `actual_resolution_ns`, `timestamp_kind`, `increment`, `utc_offset_byte`, `utc_offset_minutes`, and `zero_is_unset`. Original source columns remain in normalized output. Comparison filters do not remove normalized records; they restrict which valid records participate in pair generation.
 
 The normalized output preserves source columns and appends:
 
