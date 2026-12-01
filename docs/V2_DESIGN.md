@@ -1,9 +1,9 @@
 # VERITY V2 — Repository Audit, Scope and Implementation Specification
 
-**Status:** Draft for maintainer approval  
+**Status:** V2 implementation baseline; implementation and verification tracked on this branch  
 **Baseline:** V1.0.0 on `main`  
 **Development branch:** `v2-development`  
-**Policy:** V1 remains frozen. No V2 implementation or release is authorized by this document alone.
+**Policy:** V1 remains frozen. V2 implementation is isolated to this branch; no release or merge to main is implied.
 
 ## 1. Executive assessment
 
@@ -252,4 +252,4 @@ A V2 release is not ready until:
 
 ---
 
-**Maintainer decision requested:** approve this V2 scope and roadmap, or request changes. The `v2-development` branch currently contains only the planning baseline; implementation has not started.
+**Implementation note:** The V2 branch now contains the first implementation of the core invariants, explicit Unix/ISO decoders, JSON/JSONL serialization, batch pipeline, and regression tests. See the changelog and CI workflow for current verification status.
