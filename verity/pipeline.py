@@ -129,6 +129,7 @@ def run_file(input_path: str | Path, normalized_path: str | Path,
     it falls back to the normalized output format.
     """
     source = Path(input_path)
+    input_kind = (input_format or source.suffix.lstrip(".") or "csv").lower()
     normalized_kind = (output_format or Path(normalized_path).suffix.lstrip(".") or "csv").lower()
     comparisons_kind = (
         comparisons_format or Path(comparisons_path).suffix.lstrip(".") or normalized_kind
@@ -138,6 +139,13 @@ def run_file(input_path: str | Path, normalized_path: str | Path,
     if comparisons_kind not in SUPPORTED_OUTPUT_FORMATS:
         raise ValueError("comparison output format must be csv, json, or jsonl")
     rows = read_records(source, input_format, column_map)
+    # Preserve the original CSV helper's human-friendly, header-aware row
+    # diagnostic while sharing all normalization and writing code.
+    if input_kind == "csv":
+        for row_number, row in enumerate(rows, start=2):
+            event_id = row.get("event_id", "")
+            if not isinstance(event_id, str) or not event_id.strip():
+                raise ValueError(f"CSV row {row_number} must have a non-empty event_id")
     normalized, comparable = normalize_records(rows)
     pairs = build_comparisons(comparable, event_ids=event_ids, start_ns=start_ns, end_ns=end_ns)
     _atomic_pair_write(
