@@ -63,11 +63,11 @@ def _coerce_rows(items: list[object]) -> list[dict[str, str]]:
     return output
 
 
-def write_records(path: str | Path, records: Iterable[Mapping[str, object]], output_format: str) -> None:
+def write_records(path: str | Path, records: Iterable[Mapping[str, object]], output_format: str, fieldnames: list[str] | None = None) -> None:
     target = Path(path)
     rows = list(records)
     if output_format == "csv":
-        fields = list(dict.fromkeys(key for row in rows for key in row))
+        fields = fieldnames or list(dict.fromkeys(key for row in rows for key in row))
         if not fields:
             fields = ["event_id", "format", "raw_value"]
         with target.open("w", encoding="utf-8", newline="") as stream:
