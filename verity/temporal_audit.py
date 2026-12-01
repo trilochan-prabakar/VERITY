@@ -230,6 +230,14 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
     layers = _topological_layers(nodes, constraints)
     conflicts = [item for item in assessments if item["timestamp_assessment"] == "timestamp_contradicted"]
     unresolved = [event["event_id"] for event in events if event["timestamp_status"] != "valid"]
+    overlapping_count = sum(x["timestamp_assessment"] == "intervals_overlap" for x in assessments)
+    unresolved_constraint_count = sum(x["timestamp_assessment"] == "timestamp_unresolved" for x in assessments)
+    if conflicts or cycle is not None:
+        consistency_status = "inconsistent"
+    elif overlapping_count or unresolved_constraint_count or unresolved or not constraints:
+        consistency_status = "indeterminate"
+    else:
+        consistency_status = "consistent"
     return {
         "schema_version": SCHEMA_VERSION,
         "tool": "VERITY",
@@ -240,11 +248,12 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
             "unresolved_timestamp_count": len(unresolved),
             "constraint_count": len(constraints),
             "timestamp_supported_constraint_count": sum(x["timestamp_assessment"] == "timestamp_supported" for x in assessments),
-            "overlapping_constraint_count": sum(x["timestamp_assessment"] == "intervals_overlap" for x in assessments),
-            "timestamp_unresolved_constraint_count": sum(x["timestamp_assessment"] == "timestamp_unresolved" for x in assessments),
+            "overlapping_constraint_count": overlapping_count,
+            "timestamp_unresolved_constraint_count": unresolved_constraint_count,
             "timestamp_conflict_count": len(conflicts),
             "constraint_cycle_detected": cycle is not None,
-            "temporally_consistent": not conflicts and cycle is None,
+            "consistency_status": consistency_status,
+            "temporally_consistent": True if consistency_status == "consistent" else False if consistency_status == "inconsistent" else None,
         },
         "events": events,
         "constraints": assessments,
