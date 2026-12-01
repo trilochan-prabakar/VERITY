@@ -33,22 +33,24 @@ def normalize_records(rows: Iterable[dict[str, str]]) -> tuple[list[dict[str, st
         item = dict(row)
         interval = result.interval
         decoded = result.decoded
-        item.update({
+        derived = {
             "normalized_start_utc": format_utc_ns(interval.start_ns) if interval else "",
             "normalized_end_utc": format_utc_ns(interval.end_ns) if interval else "",
             "normalized_storage_granularity_ns": str(decoded.storage_granularity_ns) if decoded else "",
             "normalized_actual_resolution_ns": str(decoded.actual_resolution_ns) if decoded and decoded.actual_resolution_ns is not None else "unknown",
-            "normalization_resolution_ns": str((decoded.actual_resolution_ns or decoded.storage_granularity_ns)) if decoded else "",
+            "normalization_resolution_ns": str(decoded.actual_resolution_ns if decoded and decoded.actual_resolution_ns is not None else decoded.storage_granularity_ns) if decoded else "",
             "normalized_validation_status": result.status,
             "normalized_explanation": result.explanation,
-        })
-        # Preserve legacy collision behaviour without overwriting source columns.
-        for field in NORMALIZED_FIELDS:
-            if field in row:
-                candidate = "verity_" + field
-                while candidate in item:
-                    candidate = "verity_" + candidate
-                item[candidate] = item.pop(field)
+        }
+        targets = {}
+        occupied = set(row)
+        for field, value in derived.items():
+            target = field
+            while target in occupied:
+                target = "verity_" + target
+            occupied.add(target)
+            targets[target] = value
+        item.update(targets)
         output.append(item)
         if interval is not None:
             comparable.append((event_id, interval))
