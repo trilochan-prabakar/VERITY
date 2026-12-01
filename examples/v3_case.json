@@ -6,6 +6,7 @@
       "format": "unix_ms",
       "raw_value": "1704067200000",
       "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
       "sequence": 41,
       "artifact": "auth.log"
     },
@@ -14,6 +15,7 @@
       "format": "rfc3339",
       "raw_value": "2024-01-01T00:00:04.250Z",
       "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
       "sequence": 42,
       "artifact": "audit.log"
     },
@@ -22,6 +24,7 @@
       "format": "filetime",
       "raw_value": "133485408050000000",
       "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
       "sequence": 43,
       "artifact": "filesystem-metadata"
     }
