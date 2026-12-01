@@ -95,7 +95,8 @@ def _atomic_pair_write(input_path: Path, normalized_path: Path, comparisons_path
             os.close(handle)
             temp_path = Path(temp_name)
             staged.append((str(destination), temp_path))
-            write_records(temp_path, records, kind, fieldnames=(None if rows else (['event_id', 'format', 'raw_value'] + list(NORMALIZED_FIELDS) if destination == normalized_path else list(COMPARISON_FIELDS))))
+            empty_fields = (["event_id", "format", "raw_value"] + list(NORMALIZED_FIELDS)) if destination == normalized_path else list(COMPARISON_FIELDS)
+            write_records(temp_path, records, kind, fieldnames=(None if records else empty_fields))
         for destination, temp_path in staged:
             os.replace(temp_path, destination)
     finally:
