@@ -5,8 +5,9 @@ import pytest
 from verity.temporal_audit import audit_timeline
 
 
-def event(event_id, milliseconds, source_id=None, sequence=None):
-    result = {"event_id": event_id, "format": "unix_ms", "raw_value": str(milliseconds)}
+def event(event_id, milliseconds, source_id=None, sequence=None, clock_domain="clock-a"):
+    result = {"event_id": event_id, "format": "unix_ms", "raw_value": str(milliseconds),
+              "clock_domain": clock_domain}
     if source_id is not None:
         result["source_id"] = source_id
     if sequence is not None:
@@ -47,8 +48,8 @@ def test_reverse_timestamp_order_is_reported_as_conflict_not_silently_sorted():
 def test_overlapping_intervals_do_not_create_a_false_conflict():
     report = audit_timeline(case(
         [
-            {"event_id": "a", "format": "unix_s", "raw_value": "10", "actual_resolution_ns": "3000000000"},
-            {"event_id": "b", "format": "unix_s", "raw_value": "11", "actual_resolution_ns": "3000000000"},
+            {"event_id": "a", "format": "unix_s", "raw_value": "10", "actual_resolution_ns": "3000000000", "clock_domain": "clock-a"},
+            {"event_id": "b", "format": "unix_s", "raw_value": "11", "actual_resolution_ns": "3000000000", "clock_domain": "clock-a"},
         ],
         [{"constraint_id": "c1", "before": "a", "after": "b",
           "basis": "explicit", "evidence_ref": "database sequence"}],
@@ -76,7 +77,7 @@ def test_cycle_in_declared_constraints_is_detected():
 def test_unresolved_timestamp_does_not_erase_explicit_constraint():
     report = audit_timeline(case(
         [
-            {"event_id": "a", "format": "unknown", "raw_value": "bad"},
+            {"event_id": "a", "format": "unknown", "raw_value": "bad", "clock_domain": "clock-a"},
             event("b", 2000),
         ],
         [{"constraint_id": "ab", "before": "a", "after": "b", "evidence_ref": "source:3"}],
@@ -168,3 +169,25 @@ def test_report_preserves_original_source_record_fields():
     assert report["events"][0]["source_record"]["artifact"] == {
         "path": "evidence/auth.log", "line": 42
     }
+
+
+def test_different_or_missing_clock_domains_are_not_compared():
+    report = audit_timeline(case(
+        [event("a", 3000, clock_domain="host-a-clock"),
+         event("b", 1000, clock_domain="host-b-clock")],
+        [{"constraint_id": "ab", "before": "a", "after": "b", "evidence_ref": "case:1"}],
+    ))
+    assert report["constraints"][0]["timestamp_assessment"] == "clock_domain_unaligned"
+    assert report["summary"]["clock_domain_unaligned_constraint_count"] == 1
+    assert report["summary"]["consistency_status"] == "indeterminate"
+    assert report["summary"]["timestamp_conflict_count"] == 0
+
+
+def test_missing_clock_domain_does_not_silently_assume_utc_clocks_are_synchronized():
+    report = audit_timeline(case(
+        [{"event_id": "a", "format": "unix_ms", "raw_value": "3000"},
+         {"event_id": "b", "format": "unix_ms", "raw_value": "1000"}],
+        [{"constraint_id": "ab", "before": "a", "after": "b", "evidence_ref": "case:1"}],
+    ))
+    assert report["constraints"][0]["timestamp_assessment"] == "clock_domain_unaligned"
+    assert report["summary"]["temporally_consistent"] is None
