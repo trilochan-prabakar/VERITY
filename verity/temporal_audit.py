@@ -182,8 +182,11 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
         interval = result.interval
         events.append({
             "event_id": event_id,
+            "format": row.get("format"),
+            "raw_value": row.get("raw_value"),
             "source_id": source_id,
             "sequence": sequence,
+            "source_record": dict(raw_event),
             "timestamp_status": result.status,
             "normalized_start_utc": format_utc_ns(interval.start_ns) if interval else None,
             "normalized_end_utc": format_utc_ns(interval.end_ns) if interval else None,
