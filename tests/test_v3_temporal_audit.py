@@ -54,7 +54,8 @@ def test_overlapping_intervals_do_not_create_a_false_conflict():
           "basis": "explicit", "evidence_ref": "database sequence"}],
     ))
     assert report["constraints"][0]["timestamp_assessment"] == "intervals_overlap"
-    assert report["summary"]["temporally_consistent"] is True
+    assert report["summary"]["temporally_consistent"] is None
+    assert report["summary"]["consistency_status"] == "indeterminate"
 
 
 def test_cycle_in_declared_constraints_is_detected():
@@ -82,7 +83,8 @@ def test_unresolved_timestamp_does_not_erase_explicit_constraint():
     ))
     assert report["constraints"][0]["timestamp_assessment"] == "timestamp_unresolved"
     assert report["summary"]["unresolved_timestamp_count"] == 1
-    assert report["summary"]["temporally_consistent"] is True
+    assert report["summary"]["temporally_consistent"] is None
+    assert report["summary"]["consistency_status"] == "indeterminate"
 
 
 @pytest.mark.parametrize("payload, message", [
@@ -112,3 +114,35 @@ def test_report_is_deterministic():
     first = json.dumps(audit_timeline(payload), sort_keys=True)
     second = json.dumps(audit_timeline(payload), sort_keys=True)
     assert first == second
+
+
+
+def test_no_constraints_is_indeterminate_not_a_clean_bill_of_health():
+    report = audit_timeline(case([event("a", 1000), event("b", 2000)]))
+    assert report["summary"]["constraint_count"] == 0
+    assert report["summary"]["consistency_status"] == "indeterminate"
+    assert report["summary"]["temporally_consistent"] is None
+
+
+def test_audit_cli_writes_report_atomically(tmp_path):
+    from verity.cli import main
+
+    source = tmp_path / "case.json"
+    destination = tmp_path / "nested" / "report.json"
+    source.write_text(json.dumps(case([
+        event("a", 1000, "host", 1),
+        event("b", 2000, "host", 2),
+    ])), encoding="utf-8")
+
+    assert main(["audit", str(source), "-o", str(destination)]) == 0
+    report = json.loads(destination.read_text(encoding="utf-8"))
+    assert report["summary"]["consistency_status"] == "consistent"
+    assert report["summary"]["temporally_consistent"] is True
+
+
+def test_audit_cli_rejects_input_output_collision(tmp_path):
+    from verity.cli import main
+
+    source = tmp_path / "case.json"
+    source.write_text(json.dumps(case([event("a", 1000)])), encoding="utf-8")
+    assert main(["audit", str(source), "-o", str(source)]) == 2
