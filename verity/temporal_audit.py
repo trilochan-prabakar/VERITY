@@ -174,6 +174,7 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
 
     events: list[dict[str, Any]] = []
     intervals = {}
+    clock_domains = {}
     source_sequences = []
     seen_event_ids = set()
     for number, raw_event in enumerate(raw_events, 1):
@@ -198,6 +199,7 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
             "timestamp_explanation": result.explanation,
         })
         intervals[event_id] = interval
+        clock_domains[event_id] = clock_domain
         if source_id is not None and sequence is not None:
             source_sequences.append((event_id, source_id, sequence))
 
@@ -223,8 +225,8 @@ def audit_timeline(payload: Any) -> dict[str, Any]:
         before, after = constraint["before"], constraint["after"]
         adjacency[before].append(after)
         first, second = intervals[before], intervals[after]
-        first_domain = next(event["clock_domain"] for event in events if event["event_id"] == before)
-        second_domain = next(event["clock_domain"] for event in events if event["event_id"] == after)
+        first_domain = clock_domains[before]
+        second_domain = clock_domains[after]
         if first is None or second is None:
             assessment = "timestamp_unresolved"
             explanation = "At least one timestamp could not be normalized; the declared order cannot be assessed from timestamps."
