@@ -158,3 +158,13 @@ def test_bundled_v3_example_is_a_consistent_case():
     assert report["summary"]["constraint_count"] == 3
     assert report["summary"]["consistency_status"] == "consistent"
     assert report["summary"]["timestamp_conflict_count"] == 0
+
+
+def test_report_preserves_original_source_record_fields():
+    source = event("a", 1000, "host-a", 7)
+    source["artifact"] = {"path": "evidence/auth.log", "line": 42}
+    report = audit_timeline(case([source]))
+    assert report["events"][0]["raw_value"] == "1000"
+    assert report["events"][0]["source_record"]["artifact"] == {
+        "path": "evidence/auth.log", "line": 42
+    }
