@@ -56,3 +56,24 @@ For intervals `A=[a,b]` and `B=[c,d]`:
 - Otherwise their order is undetermined.
 
 The relation is not a total order. Consumers must not sort overlapping intervals as if their order were established.
+
+
+## Explicit column mapping
+
+When source headers differ from VERITY's canonical field names, supply one or more CLI options:
+
+```bash
+verity source.csv \
+  --column-map event_id=RecordID \
+  --column-map format=TimestampType \
+  --column-map raw_value=RawTimestamp
+```
+
+Mappings are `CANONICAL_FIELD=SOURCE_COLUMN`. Supported canonical fields are `event_id`, `format`, `raw_value`, `actual_resolution_ns`, `timestamp_kind`, `increment`, `utc_offset_byte`, `utc_offset_minutes`, and `zero_is_unset`. Original source fields are retained; mapped canonical fields are added for processing. Mappings are never inferred.
+
+## Comparison filters
+
+- Repeat `--event-id ID` to restrict pairwise comparisons to a selected set of event IDs.
+- `--from-ns` and `--to-ns` define an inclusive POSIX nanosecond range. An interval is selected if it intersects that range.
+- These filters affect pair generation only. All input records still appear in normalized output.
+- If both range bounds are supplied, the lower bound must not exceed the upper bound.
