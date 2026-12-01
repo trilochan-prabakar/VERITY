@@ -191,3 +191,27 @@ def test_missing_clock_domain_does_not_silently_assume_utc_clocks_are_synchroniz
     ))
     assert report["constraints"][0]["timestamp_assessment"] == "clock_domain_unaligned"
     assert report["summary"]["temporally_consistent"] is None
+
+
+def test_topological_layers_preserve_partial_order_and_input_order():
+    report = audit_timeline(case(
+        [event("a", 1000), event("b", 2000), event("c", 3000), event("d", 4000)],
+        [
+            {"constraint_id": "ac", "before": "a", "after": "c", "evidence_ref": "x:1"},
+            {"constraint_id": "bc", "before": "b", "after": "c", "evidence_ref": "x:2"},
+            {"constraint_id": "cd", "before": "c", "after": "d", "evidence_ref": "x:3"},
+        ],
+    ))
+    assert report["topological_layers"] == [["a", "b"], ["c"], ["d"]]
+
+
+def test_duplicate_declared_edges_do_not_inflate_topological_indegree():
+    report = audit_timeline(case(
+        [event("a", 1000), event("b", 2000)],
+        [
+            {"constraint_id": "ab-1", "before": "a", "after": "b", "evidence_ref": "x:1"},
+            {"constraint_id": "ab-2", "before": "a", "after": "b", "evidence_ref": "x:2"},
+        ],
+    ))
+    assert report["topological_layers"] == [["a"], ["b"]]
+    assert report["summary"]["constraint_count"] == 2
