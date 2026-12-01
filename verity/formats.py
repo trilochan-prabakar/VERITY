@@ -1,6 +1,6 @@
 """Narrow decoders for the four timestamp formats in the V1 design."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 
 from verity.models import DecodedTimestamp
@@ -95,6 +95,36 @@ def _exfat(row: dict[str, str], resolution: int | None) -> DecodedTimestamp:
     return DecodedTimestamp(row["event_id"], "exfat", row["raw_value"], point_ns, storage_ns, resolution, _metadata(row))
 
 
+def _decode_iso8601(row: dict[str, str], resolution: int | None) -> DecodedTimestamp:
+    """Decode offset-aware RFC 3339 without local-time or DST guessing."""
+    value = row["raw_value"].strip()
+    match = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|z|[+-]\d{2}:\d{2})", value)
+    if not match:
+        raise ValueError("ISO 8601 value must include seconds and an explicit Z or numeric UTC offset")
+    year, month, day, hour, minute, second = map(int, match.groups()[:6])
+    fraction, zone = match.group(7) or "", match.group(8)
+    if zone == "-00:00":
+        raise ValueError("ISO 8601 -00:00 denotes an unknown offset and is not accepted")
+    if zone.lower() == "z":
+        offset = timezone.utc
+    else:
+        sign = 1 if zone[0] == "+" else -1
+        oh, om = int(zone[1:3]), int(zone[4:6])
+        if oh > 23 or om > 59:
+            raise ValueError("ISO 8601 UTC offset is outside the permitted syntax")
+        offset = timezone(sign * timedelta(hours=oh, minutes=om))
+    try:
+        local = datetime(year, month, day, hour, minute, second, tzinfo=offset)
+    except ValueError as error:
+        raise ValueError(f"invalid ISO 8601 calendar value: {error}") from None
+    utc = local.astimezone(timezone.utc)
+    delta = utc.replace(tzinfo=None) - datetime(1970, 1, 1)
+    whole_seconds = delta.days * 86_400 + delta.seconds
+    fraction_ns = int(fraction.ljust(9, "0")) if fraction else 0
+    point = whole_seconds * 1_000_000_000 + fraction_ns
+    granularity = 10 ** (9 - len(fraction)) if fraction else 1_000_000_000
+    return DecodedTimestamp(row["event_id"], "iso8601", value, point, granularity, resolution, _metadata(row))
+
 def decode_timestamp(row: dict[str, str]) -> DecodedTimestamp:
     """Decode one CSV-style row or raise ValueError with a reviewable reason."""
     for required in ("event_id", "format", "raw_value"):
@@ -120,8 +150,8 @@ def decode_timestamp(row: dict[str, str]) -> DecodedTimestamp:
         value = _integer(raw, "FILETIME value")
         if not 0 <= value <= UINT64_MAX:
             raise ValueError("FILETIME must be an unsigned 64-bit value")
-        if value == 0:
-            raise ValueError("FILETIME zero sentinel means the timestamp is not set")
+        if value == 0 and row.get("zero_is_unset", "").strip().lower() in {"1", "true", "yes"}:
+            raise ValueError("FILETIME zero is marked as an unset sentinel by the input metadata")
         kind = row.get("timestamp_kind", "").strip().lower()
         if value == 0xffffffff and kind in {"access", "last_access_time"}:
             raise ValueError("FILETIME 0xffffffff sentinel means preserve the previous access time")
@@ -137,6 +167,17 @@ def decode_timestamp(row: dict[str, str]) -> DecodedTimestamp:
         return DecodedTimestamp(row["event_id"], "filetime", raw, point, 100, resolution, _metadata(row))
     if fmt == "exfat":
         return _exfat(row, resolution)
+    unix_units = {
+        "unixs": 1_000_000_000, "unixseconds": 1_000_000_000, "epochseconds": 1_000_000_000,
+        "unixms": 1_000_000, "unixmilliseconds": 1_000_000, "epochmilliseconds": 1_000_000,
+        "unixus": 1_000, "unixmicroseconds": 1_000, "epochmicroseconds": 1_000,
+        "unixns": 1, "unixnanoseconds": 1, "epochnanoseconds": 1,
+    }
+    if fmt in unix_units:
+        value = _integer(raw, "Unix epoch value")
+        return DecodedTimestamp(row["event_id"], fmt, raw, value * unix_units[fmt], unix_units[fmt], resolution, _metadata(row))
+    if fmt in {"iso8601", "rfc3339", "datetime"}:
+        return _decode_iso8601(row, resolution)
     if fmt in {"snowflake", "discordsnowflake", "discord"}:
         value = _integer(raw, "Discord Snowflake ID")
         if not 0 <= value <= UINT64_MAX:
