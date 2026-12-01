@@ -18,13 +18,14 @@ NORMALIZED_FIELDS = (
 COMPARISON_FIELDS = (
     "event_id_a", "event_id_b", "a_precedes_b", "b_precedes_a", "explanation",
 )
+SUPPORTED_OUTPUT_FORMATS = {"csv", "json", "jsonl"}
 
 
 def normalize_records(rows: Iterable[dict[str, str]]) -> tuple[list[dict[str, str]], list[tuple[str, TimestampInterval]]]:
     output, comparable, seen = [], [], set()
     for number, row in enumerate(rows, 1):
         event_id = row.get("event_id", "")
-        if not event_id.strip():
+        if not isinstance(event_id, str) or not event_id.strip():
             raise ValueError(f"record {number} must have a non-empty event_id")
         if event_id in seen:
             raise ValueError(f"duplicate event_id: {event_id}")
@@ -79,26 +80,32 @@ def build_comparisons(comparable: list[tuple[str, TimestampInterval]], *, event_
 
 def _atomic_pair_write(input_path: Path, normalized_path: Path, comparisons_path: Path,
                        rows: list[dict[str, str]], pairs: list[dict[str, str]],
-                       output_format: str) -> None:
+                       normalized_format: str, comparisons_format: str) -> None:
     paths = [input_path.resolve(), normalized_path.resolve(), comparisons_path.resolve()]
     if paths[0] == paths[1] or paths[0] == paths[2]:
         raise ValueError("input and output paths must be different")
     if paths[1] == paths[2]:
         raise ValueError("normalized and comparison output paths must be different")
-    staged: list[tuple[str, Path]] = []
+    staged: list[tuple[Path, Path]] = []
     try:
         for destination, records, kind in (
-            (normalized_path, rows, output_format),
-            (comparisons_path, pairs, output_format),
+            (normalized_path, rows, normalized_format),
+            (comparisons_path, pairs, comparisons_format),
         ):
             destination.parent.mkdir(parents=True, exist_ok=True)
-            handle, temp_name = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp",
-                                                 dir=str(destination.parent))
+            handle, temp_name = tempfile.mkstemp(
+                prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent)
+            )
             os.close(handle)
             temp_path = Path(temp_name)
-            staged.append((str(destination), temp_path))
-            empty_fields = (["event_id", "format", "raw_value"] + list(NORMALIZED_FIELDS)) if destination == normalized_path else list(COMPARISON_FIELDS)
+            staged.append((destination, temp_path))
+            empty_fields = (
+                ["event_id", "format", "raw_value"] + list(NORMALIZED_FIELDS)
+                if destination == normalized_path else list(COMPARISON_FIELDS)
+            )
             write_records(temp_path, records, kind, fieldnames=(None if records else empty_fields))
+        # Each replacement is atomic; the pair of replacements is not a
+        # multi-file transaction if the second replacement fails.
         for destination, temp_path in staged:
             os.replace(temp_path, destination)
     finally:
@@ -111,12 +118,38 @@ def _atomic_pair_write(input_path: Path, normalized_path: Path, comparisons_path
 
 def run_file(input_path: str | Path, normalized_path: str | Path,
              comparisons_path: str | Path, *, input_format: str | None = None,
-             output_format: str | None = None, column_map: dict[str, str] | None = None, event_ids: set[str] | None = None, start_ns: int | None = None, end_ns: int | None = None) -> tuple[int, int]:
+             output_format: str | None = None, comparisons_format: str | None = None,
+             column_map: dict[str, str] | None = None, event_ids: set[str] | None = None,
+             start_ns: int | None = None, end_ns: int | None = None) -> tuple[int, int]:
+    """Normalize one input file and write independently selected output formats.
+
+    Each output format is inferred from its own destination extension. The
+    normalized output can be overridden with output_format and the comparison
+    output with comparisons_format. If the comparison path has no extension,
+    it falls back to the normalized output format.
+    """
     source = Path(input_path)
-    output_kind = (output_format or Path(normalized_path).suffix.lstrip(".") or "csv").lower()
+    input_kind = (input_format or source.suffix.lstrip(".") or "csv").lower()
+    normalized_kind = (output_format or Path(normalized_path).suffix.lstrip(".") or "csv").lower()
+    comparisons_kind = (
+        comparisons_format or Path(comparisons_path).suffix.lstrip(".") or normalized_kind
+    ).lower()
+    if normalized_kind not in SUPPORTED_OUTPUT_FORMATS:
+        raise ValueError("normalized output format must be csv, json, or jsonl")
+    if comparisons_kind not in SUPPORTED_OUTPUT_FORMATS:
+        raise ValueError("comparison output format must be csv, json, or jsonl")
     rows = read_records(source, input_format, column_map)
+    # Preserve the original CSV helper's human-friendly, header-aware row
+    # diagnostic while sharing all normalization and writing code.
+    if input_kind == "csv":
+        for row_number, row in enumerate(rows, start=2):
+            event_id = row.get("event_id", "")
+            if not isinstance(event_id, str) or not event_id.strip():
+                raise ValueError(f"CSV row {row_number} must have a non-empty event_id")
     normalized, comparable = normalize_records(rows)
     pairs = build_comparisons(comparable, event_ids=event_ids, start_ns=start_ns, end_ns=end_ns)
-    _atomic_pair_write(source, Path(normalized_path), Path(comparisons_path),
-                       normalized, pairs, output_kind)
+    _atomic_pair_write(
+        source, Path(normalized_path), Path(comparisons_path),
+        normalized, pairs, normalized_kind, comparisons_kind,
+    )
     return len(normalized), len(pairs)

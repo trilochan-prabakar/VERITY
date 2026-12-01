@@ -4,13 +4,13 @@
 
 VERITY decodes explicitly declared timestamp formats, maps source timestamps to closed intervals on a UTC nanosecond timeline, and compares those intervals without inventing an event order. When intervals overlap, their order is **undetermined**.
 
-V2 builds on the V1 engine with stricter integer invariants, immutable metadata, explicit Unix epoch units, offset-aware RFC 3339 input, JSON/JSONL interchange, deterministic batch processing, and safer output handling.
+V2 builds on the V1 engine with stricter integer invariants, immutable metadata, explicit Unix epoch units, offset-aware RFC 3339 input, JSON/JSONL interchange, batch normalization, filtering and safer output handling.
 
 > VERITY normalizes timestamp representations. It does not establish that evidence is authentic, complete, accurate, or admissible.
 
 ## Core model
 
-A decoded timestamp is represented as a source point and a resolution. VERITY constructs the closed interval:
+A decoded timestamp is represented as a source point and an effective resolution. VERITY constructs the closed interval:
 
 `[point_ns, point_ns + resolution_ns - 1]`
 
@@ -48,7 +48,7 @@ python -m pytest --cov=verity --cov-report=term-missing
 Format names are explicit. VERITY never guesses a unit from numeric magnitude or a timezone from the host machine.
 
 | Format | `format` values | Input contract | Resolution |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | APFS | `apfs` | Signed 64-bit decimal nanoseconds since Unix epoch | 1 ns |
 | NTFS FILETIME | `filetime`, `ntfsfiletime`, `ntfs` | Unsigned 64-bit decimal 100 ns units since 1601-01-01 UTC | 100 ns |
 | exFAT | `exfat` | `date_word:time_word`, plus timestamp kind and UTC-offset metadata | 10 ms creation/modification; 2 s access |
@@ -67,7 +67,7 @@ Format names are explicit. VERITY never guesses a unit from numeric magnitude or
 
 ## Input formats
 
-Every record must include `event_id`, `format`, and `raw_value`. Event IDs must be non-empty and unique within a batch. Additional input fields are preserved as source metadata in the normalized output. JSON metadata values retain their JSON types (including nested objects and arrays); canonical timestamp fields are converted to text for consistent decoding.
+Every record must include `event_id`, `format`, and `raw_value`. Event IDs must be non-empty and unique within a batch. Additional input fields are preserved as source metadata in normalized output. JSON metadata values retain their JSON types (including nested objects and arrays); canonical timestamp fields are converted to text for consistent decoding.
 
 ### CSV
 
@@ -97,7 +97,7 @@ One JSON object per line, each containing the required fields. Blank lines are i
 
 ## CLI
 
-The input format is inferred from the file extension (`.csv`, `.json`, `.jsonl`) unless explicitly overridden.
+Input format is inferred from the input extension (`.csv`, `.json`, `.jsonl`) unless explicitly overridden. Each output format is independently inferred from its own destination extension.
 
 ```bash
 # CSV input and CSV outputs
@@ -109,8 +109,13 @@ verity examples/input.json -o normalized.json -c comparisons.json
 # JSONL input and JSONL outputs
 verity examples/input.jsonl -o normalized.jsonl -c comparisons.jsonl
 
-# Explicit format overrides
-verity evidence.data -o normalized.json --input-format jsonl --output-format json
+# Mixed output formats are supported
+verity examples/input.json -o normalized.json -c comparisons.csv
+
+# Explicit format overrides for each output
+verity evidence.data -o normalized.json -c comparisons.jsonl \
+  --input-format jsonl --output-format json --comparisons-format jsonl
+
 # Map non-standard source column names to VERITY's canonical fields
 verity custom.csv --column-map event_id=RecordID --column-map format=ClockType --column-map raw_value=Timestamp
 
@@ -132,7 +137,7 @@ The normalized output preserves source columns and appends:
 
 If an input column collides with a derived output name, VERITY prefixes the derived name with `verity_` (repeating the prefix if needed). JSON outputs use a `schema_version: "2.0"` envelope containing a `records` array. JSONL emits one normalized object per line.
 
-The comparison output contains one row per unordered pair of valid records, with `event_id_a`, `event_id_b`, `a_precedes_b`, `b_precedes_a`, and `explanation`. All-pairs output is inherently quadratic in the number of valid records. VERITY does not claim otherwise.
+The comparison output contains one row per unordered pair of valid records, with `event_id_a`, `event_id_b`, `a_precedes_b`, `b_precedes_a`, and `explanation`. All-pairs output is inherently quadratic in the number of valid records.
 
 Outputs are staged in temporary files in their destination directories and then replaced atomically per file. Input/output path collisions are rejected. The two destination replacements are sequential, not a multi-file filesystem transaction.
 
@@ -160,7 +165,19 @@ interval = normalize_timestamp(
 print(interval)
 ```
 
-The V1 public imports remain available. Additional V2 exports include `TimestampInput`, `TimeDomain`, `UTC_NANOSECONDS`, `compare_with_explanation`, `filter_intervals`, `normalize_records`, `build_comparisons`, and `run_file`.
+The V1 public imports remain available. Additional V2 exports include `TimestampInput`, `TimeDomain`, `UTC_NANOSECONDS`, `compare_with_explanation`, `filter_intervals`, `normalize_records`, `build_comparisons`, and `run_file`. The legacy three-argument `run_csv` helper remains available and now delegates to the V2 pipeline.
+
+## Performance and practical limits
+
+The current batch pipeline materializes input records, normalized records and pairwise comparison results in memory. For `n` selected valid records, all-pairs output contains `n(n-1)/2` comparisons. Runtime, output size and memory therefore grow quadratically. The tool is intended for bounded batches; partition very large evidence sets before processing. VERITY V2 does not claim streaming or unbounded super-timeline capability.
+
+A dependency-free benchmark is included:
+
+```bash
+python benchmarks/benchmark_comparisons.py
+```
+
+It reports elapsed time and traced peak Python memory for 100, 250 and 500 events. Measurements depend on the machine and Python runtime; they are not performance guarantees.
 
 ## Limitations
 
@@ -169,8 +186,7 @@ The V1 public imports remain available. Additional V2 exports include `Timestamp
 - A normalized interval is not proof that the source clock was correct.
 - Unknown precision remains unknown; no accuracy estimate is invented.
 - FILETIME field sentinels require source context.
-- Pairwise comparison output grows quadratically.
-- The current batch CLI materializes input records and pairwise results in memory; partition very large evidence sets before processing.
+- Pairwise comparison output grows quadratically and is held in memory.
 - The signed 64-bit nanosecond target domain is narrower than the full representable range of some source formats; such source values remain unresolved rather than being clamped.
 - This is a timestamp normalization library, not a complete forensic suite or a determination of evidentiary admissibility.
 
@@ -182,4 +198,4 @@ The V1 public imports remain available. Additional V2 exports include `Timestamp
 - [Discord Snowflakes](https://discord.com/developers/docs/reference#snowflakes).
 - [Plaso output formats](https://plaso.readthedocs.io/en/latest/sources/user/Output-and-formatting.html).
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for dependency attribution and [docs/V2_DESIGN.md](docs/V2_DESIGN.md) for the V2 design audit.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for dependency attribution and [docs/V2_DESIGN.md](docs/V2_DESIGN.md) for the as-built V2 design and freeze record.

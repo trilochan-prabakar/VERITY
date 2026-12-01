@@ -22,6 +22,14 @@ All notable changes to VERITY are documented here.
 - Package version is 2.0.0.
 
 ### Preserved
-- V1 public imports and the original CSV helper remain available.
+- V1 public imports and the original three-argument CSV helper remain available.
 - Closed interval normalization and weak-precedence semantics remain unchanged.
-- V1 `main` branch and release tags are not modified.
+
+### V2 final maintenance
+- Normalized and comparison output formats are inferred independently from their destination paths and can be overridden independently.
+- The legacy CSV helper delegates to the V2 pipeline and inherits its path-collision protection and staged writes.
+- The V2 design document now records the implemented architecture and freeze policy.
+- Added focused regression tests and a dependency-free pairwise comparison benchmark.
+- Documented the in-memory batch model and quadratic all-pairs growth.
+
+**Freeze policy:** V2 is feature-frozen after the final maintenance branch passes CI and is merged. No additional feature or scope expansion is planned for the 2.0.x line.
