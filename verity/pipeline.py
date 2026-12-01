@@ -21,7 +21,7 @@ COMPARISON_FIELDS = (
 
 
 def normalize_records(rows: Iterable[dict[str, str]]) -> tuple[list[dict[str, str]], list[tuple[str, TimestampInterval]]]:
-    output, comparable, seen = [], set(), set()
+    output, comparable, seen = [], [], set()
     for number, row in enumerate(rows, 1):
         event_id = row.get("event_id", "")
         if not event_id.strip():
