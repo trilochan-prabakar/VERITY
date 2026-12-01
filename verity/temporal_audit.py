@@ -27,9 +27,14 @@ def _validate_event(event: Any, number: int) -> tuple[dict[str, str], str | None
     row = {}
     for key, value in event.items():
         row[str(key)] = "" if value is None else str(value)
-    event_id = _non_empty_string(row.get("event_id"), f"event {number} event_id")
+    if not isinstance(event.get("event_id"), str):
+        raise ValueError(f"event {number} event_id must be a string")
+    event_id = _non_empty_string(event.get("event_id"), f"event {number} event_id")
     row["event_id"] = event_id
-    source_id = row.get("source_id", "").strip() or None
+    raw_source_id = event.get("source_id")
+    if raw_source_id is not None and not isinstance(raw_source_id, str):
+        raise ValueError(f"event '{event_id}' source_id must be a string")
+    source_id = (raw_source_id or "").strip() or None
     raw_sequence = row.get("sequence", "").strip()
     sequence = None
     if raw_sequence:
@@ -65,7 +70,7 @@ def _validate_constraints(items: Any, event_ids: set[str]) -> list[dict[str, str
         if before == after:
             raise ValueError(f"constraint '{constraint_id}' cannot order an event before itself")
         basis = item.get("basis", "explicit")
-        if basis not in ALLOWED_BASES:
+        if not isinstance(basis, str) or basis not in ALLOWED_BASES:
             raise ValueError(
                 f"constraint '{constraint_id}' basis must be one of: "
                 + ", ".join(sorted(ALLOWED_BASES))
