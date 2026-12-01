@@ -127,6 +127,7 @@ def _decode_iso8601(row: dict[str, str], resolution: int | None) -> DecodedTimes
 
 def decode_timestamp(row: dict[str, str]) -> DecodedTimestamp:
     """Decode one CSV-style row or raise ValueError with a reviewable reason."""
+    row = {str(key): "" if value is None else str(value) for key, value in row.items()}
     for required in ("event_id", "format", "raw_value"):
         value = row.get(required)
         if value is None or not str(value).strip():
