@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verity-timestamps"
-version = "1.0.0"
-description = "Forensic timestamp normalization and validation"
+version = "2.0.0"
+description = "Forensically conservative timestamp normalization and temporal comparison"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["dfdatetime>=20221126"]
