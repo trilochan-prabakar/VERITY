@@ -12,14 +12,15 @@ V2 remains available and its normalization and comparison semantics are unchange
 
 ## 2. What V3 does
 
-V3 accepts events containing the V2 timestamp fields (event_id, format, raw_value, and optional decoder metadata), plus optional source_id and sequence fields. It also accepts explicitly declared ordering constraints between events.
+V3 accepts events containing the V2 timestamp fields (event_id, format, raw_value, and optional decoder metadata), plus optional source_id, clock_domain, and sequence fields. It also accepts explicitly declared ordering constraints between events.
 
 The audit performs four tasks:
 
 1. Normalize each event with the existing V2 decoder and closed-interval model.
 2. Convert adjacent, unique sequence values from the same declared source into ordering constraints.
 3. Assess each declared or sequence-derived constraint against the two normalized timestamp intervals.
-4. Detect cycles in the combined constraint graph and produce topological layers when the graph is acyclic.
+4. Compare timestamp intervals only when both events explicitly declare the same clock_domain.
+5. Detect cycles in the combined constraint graph and produce topological layers when the graph is acyclic.
 
 Each declared constraint must retain an evidence reference. V3 reports whether timestamps support the constraint, contradict it, overlap, or cannot be assessed because a timestamp is unresolved.
 
@@ -60,7 +61,7 @@ V3 accepts JSON with schema_version 3.0:
 
 Supported declared constraint bases are explicit, causal, and log_position. Each declared constraint requires a unique constraint_id, known before and after event IDs, and a non-empty evidence_ref.
 
-When both source_id and sequence are supplied, sequence values must be non-negative integers and unique within that source. V3 creates constraints between adjacent sequence values for each source. A sequence number without a source ID is rejected. A source ID without a sequence number is allowed and creates no ordering assertion.
+When both source_id and sequence are supplied, sequence values must be non-negative integers and unique within that source. V3 creates constraints between adjacent sequence values for each source. A sequence number without a source ID is rejected. A source ID without a sequence number is allowed and creates no ordering assertion. The optional clock_domain identifies a clock whose readings may be compared with other events carrying the same exact domain identifier. V3 never assumes that UTC normalization means two different source clocks are synchronized. Missing or different clock_domain values leave timestamp assessment indeterminate.
 
 ## 5. Output
 
@@ -93,6 +94,7 @@ verity examples/input.csv -o normalized.csv -c comparisons.csv
 - V3 consumes structured event records; it does not acquire or parse disk images, file systems, event logs, or application databases.
 - Ordering constraints are supplied by the analyst or derived only from explicit per-source sequence numbers.
 - Sequence values are assumed to be comparable within one declared source. V3 does not infer that sequence numbers from different sources are comparable.
+- Timestamp intervals are compared only within the same explicitly declared clock_domain; this does not establish clock accuracy or eliminate clock changes.
 - The current implementation is an in-memory case audit.
 - Cycle detection identifies a cycle witness, not every independent cycle.
 - Timestamp contradictions and graph cycles are indicators of inconsistency, not proof of timestamp manipulation or malicious activity.
