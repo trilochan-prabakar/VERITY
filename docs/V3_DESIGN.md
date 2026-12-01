@@ -46,10 +46,10 @@ V3 accepts JSON with schema_version 3.0:
   "schema_version": "3.0",
   "events": [
     {"event_id": "login", "format": "unix_ms", "raw_value": "1704067200000",
-     "source_id": "host-a", "sequence": 10},
+     "source_id": "host-a", "clock_domain": "host-a-clock", "sequence": 10},
     {"event_id": "file-write", "format": "rfc3339",
      "raw_value": "2024-01-01T00:00:03Z",
-     "source_id": "host-a", "sequence": 11}
+     "source_id": "host-a", "clock_domain": "host-a-clock", "sequence": 11}
   ],
   "constraints": [
     {"constraint_id": "login-before-write", "before": "login",
