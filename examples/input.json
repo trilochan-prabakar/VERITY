@@ -1,0 +1,17 @@
+{
+  "schema_version": "2.0",
+  "records": [
+    {
+      "event_id": "unix-ms-1",
+      "format": "unix_ms",
+      "raw_value": 1704067200000,
+      "description": "Explicit millisecond epoch"
+    },
+    {
+      "event_id": "iso-offset-1",
+      "format": "rfc3339",
+      "raw_value": "2024-01-01T01:00:00.123456789+01:00",
+      "description": "Offset-aware nanosecond precision"
+    }
+  ]
+}
