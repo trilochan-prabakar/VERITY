@@ -18,7 +18,11 @@ def _coerce_rows(items: list[object]) -> list[dict[str, str]]:
     for number, item in enumerate(items, 1):
         if not isinstance(item, dict):
             raise ValueError(f"record {number} must be a JSON object")
-        output.append({str(k): "" if v is None else str(v) for k, v in item.items()})
+        row = {}
+        for key, value in item.items():
+            name = str(key)
+            row[name] = ("" if value is None else str(value)) if name in (REQUIRED_FIELDS | MAPPABLE_FIELDS) else value
+        output.append(row)
     return output
 
 
@@ -37,7 +41,7 @@ def _apply_column_map(rows: list[dict[str, str]], column_map: Mapping[str, str] 
                 raise ValueError(f"record {number} is missing mapped source column: {source}")
             if target in row and target != source:
                 raise ValueError(f"column mapping for {target} conflicts with an existing field")
-            row[target] = row[source]
+            row[target] = "" if row[source] is None else str(row[source])
         if not REQUIRED_FIELDS.issubset(row):
             raise ValueError(f"record {number} must contain event_id, format, and raw_value")
         output.append(row)
