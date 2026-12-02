@@ -88,9 +88,9 @@ It reports elapsed time and traced peak Python memory for 100, 250 and 500 input
 
 ## 7. Verification
 
-The GitHub Actions workflow tests Python 3.10, 3.11, 3.12 and 3.13. Each matrix job runs pytest with coverage, builds a wheel and source distribution, and performs CLI version/help smoke checks.
+At the V2 freeze, hosted verification recorded 80 passing tests and 88% coverage per Python version, with successful package builds and CLI smoke checks. The final maintenance changes added regression coverage for independently selected output formats and the backward-compatible `run_csv` helper. The maintenance branch passed the repository's CI checks and was merged into `main` before V2 was declared frozen.
 
-The V2 implementation's hosted verification recorded 80 passing tests and 88% coverage per Python version, with successful package builds and CLI smoke checks. The final maintenance changes add regression coverage for independent output formats and the legacy CSV helper; the final maintenance branch must pass CI before it is merged and declared frozen.
+The current repository workflow runs the test suite with coverage, builds a wheel and source distribution, and performs CLI smoke checks across Python 3.10, 3.11, 3.12 and 3.13. The current workflow also exercises the V3 audit command; that V3 check is part of the later V3-era workflow and is not a V2 feature or a condition of the V2 freeze.
 
 ## 8. Final maintenance corrections and freeze policy
 
@@ -102,7 +102,7 @@ The final maintenance pass is intentionally limited to correctness and documenta
 4. Add focused regression tests and a small reproducible all-pairs benchmark.
 5. Clarify practical in-memory and quadratic limits in the README and benchmark documentation.
 
-After these corrections are merged and CI passes, VERITY V2 is frozen. No additional formats, features, refactors, architectural changes, or scope expansion should be added to V2. Any future work must be considered as a separately scoped version, after its own research and design review.
+These corrections were merged and the V2 release line was frozen. No additional formats, features, refactors, architectural changes, or scope expansion should be added to V2. Any future work must be considered as a separately scoped version, after its own research and design review.
 
 ## 9. Research context and references
 
