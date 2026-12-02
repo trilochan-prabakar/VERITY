@@ -14,24 +14,29 @@ V2 remains available and its normalization and comparison semantics are unchange
 
 V3 accepts events containing the V2 timestamp fields (event_id, format, raw_value, and optional decoder metadata), plus optional source_id, clock_domain, and sequence fields. It also accepts explicitly declared ordering constraints between events.
 
-The audit performs four tasks:
+The audit performs five tasks:
 
 1. Normalize each event with the existing V2 decoder and closed-interval model.
 2. Convert adjacent, unique sequence values from the same declared source into ordering constraints.
 3. Assess each declared or sequence-derived constraint against the two normalized timestamp intervals.
-4. Compare timestamp intervals only when both events explicitly declare the same clock_domain.
+4. Compare timestamp intervals only when both events explicitly declare the same non-empty clock_domain.
 5. Detect cycles in the combined constraint graph and produce topological layers when the graph is acyclic.
 
-Each declared constraint must retain an evidence reference. V3 reports whether timestamps support the constraint, contradict it, overlap, or cannot be assessed because a timestamp is unresolved.
+Each analyst-declared constraint must include a non-empty evidence_ref. That value is supplied by the analyst and should identify the supporting source material as precisely as the case permits (for example, a filename and line or record range). VERITY validates that the field is present; it does not verify that the referenced artifact exists or that the reference substantiates the constraint.
+
+For sequence-derived constraints, VERITY generates an evidence_ref from the declared source_id and the adjacent sequence values (for example, source_id=host-a; sequence=10,11). This is a traceable description of the input metadata from which the edge was derived, not an external artifact path or independently verified evidence citation. The generated constraint is marked with origin=derived_from_declared_sequence.
 
 ## 3. Conservative semantics
 
-For a declared constraint A before B:
+For a declared or sequence-derived constraint A before B:
 
 - **timestamp_supported:** A's interval ends at or before B's interval starts.
 - **timestamp_contradicted:** B's interval ends at or before A's interval starts.
 - **intervals_overlap:** the intervals overlap; timestamps neither prove nor disprove the declared relation.
-- **timestamp_unresolved:** at least one timestamp could not be normalized.
+- **timestamp_unresolved:** at least one event timestamp could not be normalized.
+- **clock_domain_unaligned:** both timestamps are normalized, but one or both events lack a clock_domain, or the declared clock_domain values differ. The wall-clock intervals are not compared.
+
+Assessment precedence follows the implementation: if either timestamp is unresolved, the result is timestamp_unresolved. Otherwise, missing or different clock domains produce clock_domain_unaligned. Only events with valid intervals and the same non-empty clock_domain can receive timestamp_supported, timestamp_contradicted, or intervals_overlap.
 
 An overlap is not a conflict. A sequence or causal constraint does not rewrite timestamp values. V3 does not infer event order from file position, event IDs, lexical sorting, or wall-clock assumptions.
 
@@ -61,7 +66,7 @@ V3 accepts JSON with schema_version 3.0:
 
 Supported declared constraint bases are explicit, causal, and log_position. Each declared constraint requires a unique constraint_id, known before and after event IDs, and a non-empty evidence_ref.
 
-When both source_id and sequence are supplied, sequence values must be non-negative integers and unique within that source. V3 creates constraints between adjacent sequence values for each source. A sequence number without a source ID is rejected. A source ID without a sequence number is allowed and creates no ordering assertion. The optional clock_domain identifies a clock whose readings may be compared with other events carrying the same exact domain identifier. V3 never assumes that UTC normalization means two different source clocks are synchronized. Missing or different clock_domain values leave timestamp assessment indeterminate.
+When both source_id and sequence are supplied, sequence values must be non-negative integers and unique within that source. V3 creates constraints between adjacent sequence values for each source. A sequence number without a source ID is rejected. A source ID without a sequence number is allowed and creates no ordering assertion. The optional clock_domain identifies a clock whose readings may be compared with other events carrying the same exact domain identifier. V3 never assumes that UTC normalization means two different source clocks are synchronized. Missing or different clock_domain values leave timestamp assessment indeterminate (unless a timestamp is unresolved, which is reported separately as timestamp_unresolved).
 
 ## 5. Output
 
@@ -75,7 +80,9 @@ The JSON report contains:
 - topological layers when the graph is acyclic;
 - summary counts and a conservative interpretation statement.
 
-A report with no detected conflict is not proof that the evidence is complete, the source clocks are accurate, the constraints are complete, or the evidence is authentic. When no constraints exist, or when a relevant interval overlaps or is unresolved, the overall consistency status is indeterminate rather than a clean bill of health.
+For analyst-declared constraints, the evidence reference is the analyst-supplied value. For sequence-derived constraints, it is the generated source-and-sequence metadata description described above; it must not be interpreted as a reference to an external evidence artifact.
+
+A report with no detected conflict is not proof that the evidence is complete, the source clocks are accurate, the constraints are complete, or the evidence is authentic. When no constraints exist, or when a relevant interval overlaps or is unresolved, or when clock domains are unaligned, the overall consistency status is indeterminate rather than a clean bill of health.
 
 ## 6. CLI
 
