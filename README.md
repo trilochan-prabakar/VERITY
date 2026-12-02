@@ -6,6 +6,26 @@ VERITY decodes explicitly declared timestamp formats, maps source timestamps to 
 
 > VERITY normalizes timestamp representations and checks supplied temporal constraints. It does not establish that evidence is authentic, complete, accurate, or admissible.
 
+## See a V3 contradiction
+
+This small case declares that event `login` happened before event `file-write`,
+but gives both events the same clock domain and timestamps that place
+`file-write` one second earlier. The timestamp intervals therefore contradict
+the declared constraint.
+
+```bash
+verity audit examples/v3_contradiction_case.json -o /tmp/verity-contradiction.json
+```
+
+Expected assessment for constraint `login-before-write`:
+`timestamp_contradicted`. This is an inconsistency indicator for analyst
+review, not proof of tampering. The example is a deliberately constructed
+demonstration input, not evidence from a real incident.
+
+<p align="center">
+  <img src="docs/images/verity-temporal-model.svg" alt="VERITY preserves timestamp precision as closed intervals, compares only aligned clock domains, and assesses supplied ordering constraints without forcing ambiguous order" width="100%">
+</p>
+
 ## Versions
 
 - **V1:** Core timestamp decoding, closed-interval normalization, and conservative temporal comparison.
@@ -118,6 +138,20 @@ V1 public imports and the legacy three-argument CSV helper remain available.
 - V3 checks only the constraints supplied by the analyst or derived from explicit per-source sequence values.
 - V3 does not prove evidence authenticity, completeness, or admissibility.
 - V2 all-pairs comparison output is quadratic and held in memory; V3 case auditing is also currently in-memory.
+
+
+## Dependency boundary and project contribution
+
+VERITY declares `dfDateTime` as a runtime dependency and documents it for
+APFS and FILETIME timestamp handling. The dependency is not presented as
+original VERITY code. VERITY's project-level work is the surrounding
+forensic contract: explicit format and unit selection, source metadata
+validation, conversion into closed UTC nanosecond intervals, conservative
+interval comparison, CSV/JSON/JSONL workflows, and the V3 evidence-referenced
+constraint audit with clock-domain gating, contradiction assessment, cycle
+witnesses and topological layers. These are the behaviors implemented and
+tested by this repository; the README does not claim authorship of the
+dependency's underlying timestamp decoders.
 
 ## Research context
 
