@@ -1,0 +1,32 @@
+{
+  "schema_version": "3.0",
+  "events": [
+    {
+      "event_id": "login",
+      "format": "unix_ms",
+      "raw_value": "1704067202000",
+      "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
+      "sequence": 10,
+      "artifact": "auth.log"
+    },
+    {
+      "event_id": "file-write",
+      "format": "unix_ms",
+      "raw_value": "1704067201000",
+      "source_id": "host-a",
+      "clock_domain": "host-a-system-clock",
+      "sequence": 11,
+      "artifact": "filesystem-metadata"
+    }
+  ],
+  "constraints": [
+    {
+      "constraint_id": "login-before-write",
+      "before": "login",
+      "after": "file-write",
+      "basis": "causal",
+      "evidence_ref": "case-notes.txt:8-10"
+    }
+  ]
+}
