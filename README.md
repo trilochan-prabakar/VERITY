@@ -60,15 +60,19 @@ V3 consumes a structured JSON case containing timestamped events and evidence-re
 verity audit examples/v3_case.json -o audit-report.json
 ~~~
 
-An event contains the V2 timestamp fields and may include source_id, clock_domain, and sequence. Unique, non-negative sequence values from the same declared source create constraints between adjacent sequence values. Timestamp intervals are compared only when both events declare the same clock_domain; UTC normalization alone does not establish that separate clocks are synchronized. Analyst-supplied constraints require a unique constraint_id, before and after event IDs, a basis, and an evidence_ref.
+An event contains the V2 timestamp fields and may include source_id, clock_domain, and sequence. Unique, non-negative sequence values from the same declared source create constraints between adjacent sequence values. Timestamp intervals are compared only when both events declare the same clock_domain; UTC normalization alone does not establish that separate clocks are synchronized. Analyst-supplied constraints require a unique constraint_id, before and after event IDs, a basis, and a non-empty evidence_ref.
 
-For each constraint, V3 reports one of four timestamp assessments:
+For each constraint, V3 reports one of five timestamp assessments:
 
 - timestamp_supported: the first interval ends at or before the second interval starts.
 - timestamp_contradicted: the second interval ends at or before the first interval starts.
 - intervals_overlap: timestamps neither prove nor disprove the declared order.
 - timestamp_unresolved: at least one event timestamp could not be normalized.
-- clock_domain_unaligned: the events do not declare the same clock domain, so their timestamps are not compared.
+- clock_domain_unaligned: both timestamps may be normalized, but the events do not declare the same non-empty clock_domain, so their wall-clock intervals are not compared.
+
+If a timestamp is unresolved, V3 reports timestamp_unresolved. Otherwise, absent or different clock_domain values produce clock_domain_unaligned. Neither case is treated as timestamp support or contradiction.
+
+Analyst-supplied constraints must include an evidence_ref chosen by the analyst. For constraints derived from per-source sequence values, VERITY generates an evidence_ref from the declared source_id and adjacent sequence numbers (for example, source_id=host-a; sequence=10,11). This generated reference documents the metadata used to derive the ordering; it is not a path, locator, or proof of an external evidence artifact.
 
 V3 also detects cycles in the supplied constraint graph and emits topological layers when the graph is acyclic. Reports retain each original source record and raw timestamp value. Overlap is not a conflict; where evidence is incomplete or ambiguous, the overall result is indeterminate. A contradiction or cycle is an inconsistency indicator, not proof of tampering.
 
